@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sales AI Assistant</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a working sales desk tool, clear and exact, no decoration.
+   IDEA: an engineering datasheet: a cobalt title strip, then exact panels.
+   PICTURE: the chat itself, with each answer carrying its own chart built from the real rows.
+   COLOUR and TYPE: cobalt #1240e0 strip, white ground, pale #eef2ff zones; Space Grotesk 600 + Inter.
+   LAYOUT: strip, tabs, then one working panel (Ask / Dashboard / Data), stacked on phones. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0d1220,#e8ecf8);--mut:light-dark(#566079,#9aa5c4);--zone:light-dark(#eef2ff,#131a30);--line:light-dark(#d6ddf2,#25304f);--co:#1240e0;--co2:light-dark(#1240e0,#7d9bff);--bad:light-dark(#b42318,#ff8a80);--ok:light-dark(#0b7a43,#5fd39a);--card:light-dark(#fff,#0f1426)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;line-height:1.1;margin:0}
+.strip{background:var(--co);color:#fff;padding:16px max(5vw,16px);display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between}
+.strip h1{font-size:clamp(24px,3vw,34px)}
+.strip p{margin:2px 0 0;color:#d9e2ff;font-size:14px}
+.btn{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.btn.pri{background:var(--co);border-color:var(--co);color:#fff}
+.strip .btn{background:#fff;color:#0a1a66;border-color:#fff}
+.strip .btn.ghost{background:transparent;color:#fff;border-color:#9fb4ff}
+.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid #ffb020;outline-offset:2px}
+.tabs{display:flex;gap:4px;padding:0 max(5vw,16px);border-bottom:1px solid var(--line);background:var(--zone);overflow-x:auto}
+.tabs a{flex:none;padding:12px 16px;color:var(--mut);text-decoration:none;font-weight:600;border-bottom:3px solid transparent;min-height:44px}
+.tabs a.on{color:var(--co2);border-color:var(--co2)}
+main{max-width:1240px;margin:0 auto;padding:clamp(16px,3vw,32px) max(5vw,16px) 48px}
+.view{display:none}.view.on{display:block}
+.chat{border:1px solid var(--line);border-radius:12px;background:var(--card);display:flex;flex-direction:column;min-height:560px}
+#log{flex:1;padding:20px;display:flex;flex-direction:column;gap:16px;overflow-y:auto;max-height:68vh}
+.msg{max-width:860px}
+.msg.u{align-self:flex-end;background:var(--co);color:#fff;padding:10px 14px;border-radius:12px 12px 2px 12px}
+.msg.a{align-self:flex-start;width:100%}
+.msg.a .body{background:var(--zone);padding:14px 16px;border-radius:12px 12px 12px 2px}
+.msg.a .body p{margin:0 0 8px}.msg.a .body p:last-child{margin:0}
+.msg.a ul{margin:4px 0 8px;padding-left:20px}
+.note{color:var(--mut);font-size:13px;margin-top:6px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;padding:0 20px 12px}
+.chip{font:500 14px Inter,sans-serif;min-height:40px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.ask{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line)}
+.ask textarea{flex:1;font:16px Inter,sans-serif;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);resize:none;min-height:46px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:var(--zone);border-radius:10px;padding:14px 16px}
+.kpi b{display:block;font:600 clamp(20px,2.2vw,26px) "Space Grotesk",sans-serif;white-space:nowrap}
+.kpi span{color:var(--mut);font-size:14px}
+.up{color:var(--ok)}.down{color:var(--bad)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:16px}
+.panel{border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--card)}
+.panel h2{font-size:20px;margin-bottom:12px}
+.fig{position:relative;min-height:260px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.bars{display:grid;gap:8px}
+.bar{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px}
+.bar i{display:block;height:14px;background:var(--co2);border-radius:0 4px 4px 0}
+.bar em{font-style:normal;white-space:nowrap;font-variant-numeric:tabular-nums}
+.bar .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.drop{border:2px dashed var(--co2);border-radius:12px;padding:28px;text-align:center;background:var(--zone)}
+.drop.over{background:light-dark(#dfe7ff,#1b2547)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+.ok{color:var(--ok)}.err{color:var(--bad)}
+pre{background:var(--zone);padding:12px;border-radius:8px;overflow-x:auto;font-size:13px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+select{font:16px Inter,sans-serif;min-height:44px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.dots::after{content:"";animation:d 1.2s steps(4) infinite}@keyframes d{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
+@media(prefers-reduced-motion:reduce){.dots::after{animation:none;content:"..."}}
+@media(max-width:600px){#log{max-height:none}.chat{min-height:0}.bar{grid-template-columns:minmax(0,7em) minmax(0,1fr) auto}}
+</style>
+</head>
+<body>
+<header class="strip">
+  <div><h1>Sales AI Assistant</h1><p id="status">Loading data…</p></div>
+  <div class="row">
+    <label class="btn" for="file">Add data file</label>
+    <button class="btn ghost" id="useSample" type="button">Use sample data</button>
+  </div>
+</header>
+<nav class="tabs" aria-label="Sections"><a href="#ask" data-v="ask">Ask</a><a href="#dashboard" data-v="dashboard">Dashboard</a><a href="#data" data-v="data">Data file</a></nav>
+<main>
+  <section class="view" id="v-ask">
+    <div class="chat">
+      <div id="log" aria-live="polite"></div>
+      <div class="chips" id="chips"></div>
+      <form class="ask" id="askForm"><textarea id="q" rows="1" placeholder="Ask about your sales, e.g. Who is the top salesperson this month?" aria-label="Your question"></textarea><button class="btn pri" type="submit">Ask</button></form>
+    </div>
+    <p class="note" id="aiNote">Answers come only from the loaded data. Claude reads it through calculations on this page and never guesses numbers.</p>
+  </section>
+  <section class="view" id="v-dashboard">
+    <div class="kpis" id="kpis"></div>
+    <div class="grid2">
+      <div class="panel"><h2>Monthly sales</h2><div class="fig" id="trend"></div><p class="note" id="trendNote"></p></div>
+      <div class="panel"><h2>Top salespeople, this month</h2><div class="bars" id="topSp"></div></div>
+      <div class="panel"><h2>Sales by team, this month</h2><div class="bars" id="byTeam"></div></div>
+      <div class="panel"><h2>Top products, this month</h2><div class="bars" id="topProd"></div></div>
+    </div>
+  </section>
+  <section class="view" id="v-data">
+    <div class="grid2">
+      <div class="panel">
+        <h2>Add your data file</h2>
+        <div class="drop" id="drop">
+          <p style="margin-top:0"><b>Drop an Excel (.xlsx, .xls) or CSV file here</b></p>
+          <label class="btn pri" for="file">Choose file</label>
+          <input type="file" id="file" accept=".csv,.xlsx,.xls" hidden>
+          <p class="note">The file stays in your browser. It is not uploaded to any server.</p>
+        </div>
+        <div class="row" style="margin-top:12px"><label for="cur">Currency</label><select id="cur"><option>BDT</option><option>USD</option><option>EUR</option><option>INR</option><option>GBP</option></select></div>
+        <div id="report" style="margin-top:16px"></div>
+      </div>
+      <div class="panel">
+        <h2>What the file needs</h2>
+        <p style="margin-top:0">One row per sold product line. The first row holds column names; the names below and common variants are recognised.</p>
+        <div class="scroll"><table><thead><tr><th>Column</th><th>Needed</th><th>Also accepted</th></tr></thead><tbody id="cols"></tbody></table></div>
+        <p>Dates can be 2026-12-04, 04/12/2026 (day first) or Excel dates. Amount can be left out if Quantity and Unit Price are given.</p>
+        <div class="row"><button class="btn" id="copyTpl" type="button">Copy template</button><span class="note" id="copied"></span></div>
+        <pre id="tpl"></pre>
+      </div>
+    </div>
+    <div class="panel" style="margin-top:16px"><h2>Loaded rows (first 15)</h2><div class="scroll" id="preview"></div></div>
+  </section>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2,'0');
+const iso = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const TODAY = iso(new Date());
+let CUR = 'BDT';
+try { CUR = localStorage.getItem('sa-cur') || 'BDT'; } catch(e) {}
+const money = v => `${CUR} ${Number(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}`;
+const money0 = v => `${CUR} ${Math.round(v).toLocaleString('en-US')}`;
+const short = v => { const a=Math.abs(v); return a>=1e7?(v/1e7).toFixed(2)+' Cr':a>=1e5?(v/1e5).toFixed(2)+' L':Math.round(v).toLocaleString('en-US'); };
+let ROWS = [], SOURCE = '', HISTORY = [];
+
+/* ---------- columns ---------- */
+const COLS = [
+  ['date','Date',true,['sale date','order date','invoice date','transaction date','date of sale']],
+  ['order','Order ID',true,['order','order no','order number','invoice','invoice no','invoice id','bill no']],
+  ['salesperson','Salesperson',true,['sales person','sales rep','rep','agent','employee','seller','sales executive']],
+  ['team','Team',false,['region','division','zone','branch','area']],
+  ['customer','Customer',true,['client','customer name','buyer','account']],
+  ['product','Product',true,['item','product name','sku name','description']],
+  ['category','Category',false,['product category','group','product group']],
+  ['qty','Quantity',false,['qty','units','unit sold','units sold','pcs']],
+  ['price','Unit Price',false,['price','rate','unit rate','mrp']],
+  ['discount','Discount',false,['disc','discount amount']],
+  ['amount','Amount',false,['net amount','total','sales','revenue','value','sales amount','net sales','total amount']],
+];
+const norm = s => String(s).toLowerCase().replace(/[_\-.]+/g,' ').replace(/\s+/g,' ').trim();
+$('#cols').innerHTML = COLS.map(c => `<tr><td>${c[1]}</td><td>${c[2]?'Yes':'Optional'}</td><td style="white-space:normal">${c[3].join(', ')}</td></tr>`).join('');
+const TPL = 'Date,Order ID,Salesperson,Team,Customer,Product,Category,Quantity,Unit Price,Discount,Amount\n2026-12-01,INV-1001,Rahim Ahmed,Dhaka,Padma Traders,WiFi 6 Access Point,Networking,2,18500,0,37000';
+$('#tpl').textContent = TPL;
+$('#copyTpl').addEventListener('click', async () => { try { await navigator.clipboard.writeText(TPL); $('#copied').textContent='Copied. Paste it into Excel and save as .xlsx or .csv.'; } catch(e) { $('#copied').textContent='Select the text below and copy it.'; } });
+
+function parseDate(v) {
+  if (v instanceof Date && !isNaN(v)) return iso(v);
+  if (typeof v === 'number' && v > 20000 && v < 80000) { const d = new Date(Math.round((v - 25569) * 864e5)); return `${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())}`; }
+  const s = String(v ?? '').trim(); let m;
+  if ((m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/))) return ok(+m[1],+m[2],+m[3]);
+  if ((m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})/))) { let y=+m[3]; if (y<100) y+=2000; return ok(y,+m[2],+m[1]); }
+  if ((m = s.match(/^(\d{1,2})[ -]([A-Za-z]{3,})[ -,]*(\d{4})/))) { const mo = 'janfebmaraprmayjunjulaugsepoctnovdec'.indexOf(m[2].slice(0,3).toLowerCase())/3+1; if (mo>0) return ok(+m[3],mo,+m[1]); }
+  return null;
+  function ok(y,mo,d){ const t=new Date(y,mo-1,d); return t.getMonth()===mo-1&&t.getDate()===d&&y>1990&&y<2100?iso(t):null; }
+}
+const num = v => { if (v === '' || v == null) return null; if (typeof v === 'number') return v; const n = Number(String(v).replace(/[,\s]|BDT|Tk|৳|\$/gi,'')); return isFinite(n) ? n : NaN; };
+
+function importRows(raw, name) {
+  if (!raw.length) return { error: 'The file has no rows.' };
+  const headers = Object.keys(raw[0]); const map = {};
+  for (const h of headers) { const n = norm(h); for (const c of COLS) if (!map[c[0]] && (n === norm(c[1]) || c[3].includes(n))) { map[c[0]] = h; break; } }
+  const missing = COLS.filter(c => c[2] && !map[c[0]]).map(c => c[1]);
+  if (!map.amount && !(map.qty && map.price)) missing.push('Amount (or Quantity + Unit Price)');
+  if (missing.length) return { error: `Missing columns: ${missing.join(', ')}. Found: ${headers.join(', ')}.` };
+  const out = [], bad = [];
+  raw.forEach((r, i) => {
+    const g = k => map[k] ? r[map[k]] : null; const why = [];
+    const date = parseDate(g('date')); if (!date) why.push('date not readable');
+    const sp = String(g('salesperson') ?? '').trim(), cu = String(g('customer') ?? '').trim(), pr = String(g('product') ?? '').trim(), od = String(g('order') ?? '').trim();
+    if (!sp) why.push('salesperson empty'); if (!cu) why.push('customer empty'); if (!pr) why.push('product empty'); if (!od) why.push('order ID empty');
+    const q = num(g('qty')), p = num(g('price')), dc = num(g('discount')) || 0; let a = num(g('amount'));
+    if (a == null && q != null && p != null) a = q * p - (dc || 0);
+    if (a == null || isNaN(a)) why.push('amount missing or not a number');
+    if ([q,p,dc].some(x => Number.isNaN(x))) why.push('quantity, price or discount not a number');
+    if (why.length) { if (Object.values(r).some(v => String(v).trim() !== '')) bad.push([i + 2, why.join('; ')]); return; }
+    out.push({ d: date, o: od, sp, t: String(g('team') ?? '').trim() || 'Unassigned', c: cu, p: pr, cat: String(g('category') ?? '').trim() || 'Uncategorised', q: q ?? 1, a: Math.round(a * 100) / 100 });
+  });
+  if (!out.length) return { error: 'No valid rows were found.', bad };
+  return { rows: out, bad, map, name };
+}
+
+/* ---------- sample data (fictional) ---------- */
+function sample() {
+  let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const teams = { Dhaka: ['Rahim Ahmed','Nusrat Jahan','Tanvir Hossain','Imran Kabir'], Chattogram: ['Sabbir Rahman','Mithila Chowdhury','Arif Uddin'], Sylhet: ['Kamal Hasan','Ayesha Siddiqa'], Khulna: ['Rubel Mia','Tania Parvin','Shakil Ahmed'] };
+  const skill = [1.35,1.2,0.95,0.7,1.25,0.9,0.8,1.1,0.85,0.95,1.15,0.65];
+  const prods = [['Enterprise Router X200','Networking',85000],['WiFi 6 Access Point','Networking',18500],['Fiber Modem F1','Networking',4200],['Business Laptop Pro 14','Devices',98000],['Smartphone S12','Devices',32000],['4G Pocket Router','Devices',3900],['Cloud Backup 1TB','Cloud Services',24000],['Business Email Suite','Cloud Services',9600],['Corporate Data SIM Pack','Connectivity',5500],['Annual Support Contract','Services',36000]];
+  const custs = ['Apex Traders','Bengal Textiles','Delta Pharma','Meghna Foods','Padma Logistics','Jamuna Builders','Royal Agro','Star Garments','Unity Steel','Summit Tech','Golden Electronics','Rupali Hospital','Eastern Bank Branch','Horizon School','Nova Foods','Crescent Pharma'];
+  const out = []; let o = 50000; const end = new Date(); const d = new Date(end.getFullYear(), end.getMonth() - 11, 1); let k = 0;
+  while (d <= end) {
+    const wd = d.getDay(), f = wd === 5 ? 0.25 : wd === 6 ? 0.6 : 1, g = 1 + 0.02 * k / 30; let i = 0;
+    for (const [t, sps] of Object.entries(teams)) for (const sp of sps) {
+      const n = Math.floor(r() * 2.2 * skill[i++] * f * g);
+      for (let j = 0; j < n; j++) { const p = prods[Math.floor(r() ** 1.6 * prods.length)], q = [1,1,1,2,2,3,5,10][Math.floor(r() * 8)]; out.push({ d: iso(d), o: 'SO-' + (++o), sp, t, c: custs[Math.floor(r() * custs.length)], p: p[0], cat: p[1], q, a: p[2] * q * (r() < 0.2 ? 0.95 : 1) }); }
+    }
+    d.setDate(d.getDate() + 1); k++;
+  }
+  return out;
+}
+
+/* ---------- analytics ---------- */
+const FIELDS = { salesperson:'sp', team:'t', customer:'c', product:'p', category:'cat' };
+function filt(a) {
+  const f = a.filters || {}, start = a.start || '0000', end = a.end || '9999'; const used = {};
+  let rows = ROWS.filter(x => x.d >= start && x.d <= end);
+  for (const [k, key] of Object.entries(FIELDS)) if (f[k]) { const v = String(f[k]).toLowerCase(); rows = rows.filter(x => x[key].toLowerCase().includes(v)); used[k] = [...new Set(rows.map(x => x[key]))].slice(0, 10); }
+  return { rows, used };
+}
+function totals(rows) { const o = new Set(rows.map(x => x.o)), c = new Set(rows.map(x => x.c)); const rev = rows.reduce((s, x) => s + x.a, 0); return { revenue: +rev.toFixed(2), orders: o.size, units: rows.reduce((s, x) => s + x.q, 0), customers: c.size, avg_order_value: o.size ? +(rev / o.size).toFixed(2) : 0 }; }
+function weekStart(d) { const t = new Date(d + 'T00:00:00'); const w = (t.getDay() + 6) % 7; t.setDate(t.getDate() - w); return iso(t); }
+const GROUP = { salesperson: x => x.sp, team: x => x.t, customer: x => x.c, product: x => x.p, category: x => x.cat, day: x => x.d, week: x => weekStart(x.d), month: x => x.d.slice(0, 7), year: x => x.d.slice(0, 4) };
+function breakdown(a) {
+  const { rows, used } = filt(a); const by = a.group_by in GROUP ? a.group_by : 'salesperson'; const m = new Map();
+  for (const x of rows) { const k = GROUP[by](x); const e = m.get(k) || { name: k, revenue: 0, orders: new Set(), units: 0 }; e.revenue += x.a; e.orders.add(x.o); e.units += x.q; m.set(k, e); }
+  let list = [...m.values()].map(e => ({ name: e.name, revenue: +e.revenue.toFixed(2), orders: e.orders.size, units: e.units }));
+  const time = ['day','week','month','year'].includes(by);
+  const metric = ['orders','units'].includes(a.metric) ? a.metric : 'revenue';
+  if (time) { list.sort((p, q) => p.name < q.name ? -1 : 1); list.forEach((e, i) => { const p = list[i - 1]; if (p && p[metric]) e.growth_pct = +((e[metric] - p[metric]) / p[metric] * 100).toFixed(2); }); }
+  else list.sort((p, q) => q[metric] - p[metric]);
+  const tot = totals(rows); list.forEach(e => e.share_pct = tot.revenue ? +(e.revenue / tot.revenue * 100).toFixed(2) : 0);
+  const n = list.length; if (!time) list = list.slice(0, Math.min(a.top || 10, 50));
+  return { group_by: by, metric, period: [a.start, a.end], filters_matched: used, total: tot, groups_total: n, rows: list, chart: time ? 'line' : 'bar' };
+}
+const TOOLS = [
+  { name: 'get_data_overview', description: 'Date range covered, row counts and the exact names of teams, salespeople, products, categories and customers in the data. Use when unsure of names or dates.', inputSchema: { type: 'object', properties: {} },
+    execute: () => { const ds = ROWS.map(x => x.d).sort(); const u = k => [...new Set(ROWS.map(x => x[k]))]; return { first_date: ds[0], last_date: ds[ds.length - 1], lines: ROWS.length, currency: CUR, teams: u('t'), salespeople: u('sp'), categories: u('cat'), products: u('p').slice(0, 80), customers_count: u('c').length, customers_sample: u('c').slice(0, 40) }; } },
+  { name: 'get_sales_summary', description: 'Totals for a date range: revenue (net amount), orders, units, customers, average order value. Optional filters match names partially, case-insensitive.', inputSchema: { type: 'object', properties: { start: { type: 'string', description: 'YYYY-MM-DD inclusive' }, end: { type: 'string', description: 'YYYY-MM-DD inclusive' }, filters: { type: 'object', properties: { salesperson: { type: 'string' }, team: { type: 'string' }, customer: { type: 'string' }, product: { type: 'string' }, category: { type: 'string' } } } }, required: ['start', 'end'] },
+    execute: a => { const { rows, used } = filt(a); return { period: [a.start, a.end], filters_matched: used, ...totals(rows) }; } },
+  { name: 'get_sales_breakdown', description: 'Group sales in a date range by salesperson, team, customer, product, category, day, week, month or year. Rankings are sorted by the metric; time groups are in date order with growth_pct versus the previous group. The answer\'s chart is drawn from the last breakdown you call.', inputSchema: { type: 'object', properties: { group_by: { type: 'string', enum: Object.keys(GROUP) }, metric: { type: 'string', enum: ['revenue','orders','units'] }, start: { type: 'string' }, end: { type: 'string' }, top: { type: 'integer' }, filters: { type: 'object', properties: { salesperson: { type: 'string' }, team: { type: 'string' }, customer: { type: 'string' }, product: { type: 'string' }, category: { type: 'string' } } } }, required: ['group_by', 'start', 'end'] },
+    execute: a => { const r = breakdown(a); LAST = r; return r; } },
+  { name: 'compare_periods', description: 'Compare totals of two date ranges (A versus B) with the change and change %. For an unfinished period compare like-for-like days.', inputSchema: { type: 'object', properties: { a_start: { type: 'string' }, a_end: { type: 'string' }, b_start: { type: 'string' }, b_end: { type: 'string' }, filters: { type: 'object' } }, required: ['a_start','a_end','b_start','b_end'] },
+    execute: a => { const A = filt({ start: a.a_start, end: a.a_end, filters: a.filters }), B = filt({ start: a.b_start, end: a.b_end, filters: a.filters }); const ta = totals(A.rows), tb = totals(B.rows); const ch = {}; for (const k of Object.keys(ta)) ch[k] = { change: +(ta[k] - tb[k]).toFixed(2), change_pct: tb[k] ? +((ta[k] - tb[k]) / tb[k] * 100).toFixed(2) : null }; LAST = { compare: true, a: [a.a_start, a.a_end, ta], b: [a.b_start, a.b_end, tb] }; return { period_a: [a.a_start, a.a_end], period_b: [a.b_start, a.b_end], a: ta, b: tb, change: ch, filters_matched: A.used }; } },
+];
+let LAST = null;
+
+/* ---------- charts ---------- */
+function bars(list, val = e => e.revenue, fmt = short) {
+  if (!list.length) return '<p class="note">No sales in this period.</p>';
+  const max = Math.max(...list.map(val), 1);
+  return list.map(e => `<div class="bar"><span class="nm" title="${esc(e.name)}">${esc(e.name)}</span><i style="width:${Math.max(1, val(e) / max * 100).toFixed(1)}%"></i><em>${esc(fmt(val(e)))}</em></div>`).join('');
+}
+function line(el, pts) {
+  const draw = () => {
+    const W = el.clientWidth, H = el.clientHeight || 260, L = 56, B = 28, T = 12, R = 12;
+    if (!pts.length) { el.innerHTML = '<p class="note">No data.</p>'; return; }
+    const max = Math.max(...pts.map(p => p.v), 1), x = i => L + (pts.length < 2 ? (W - L - R) / 2 : i * (W - L - R) / (pts.length - 1)), y = v => T + (H - T - B) * (1 - v / max);
+    const step = Math.ceil(pts.length / Math.max(2, Math.floor((W - L) / 70)));
+    let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Trend chart">`;
+    for (let g = 0; g <= 4; g++) { const v = max * g / 4; s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end" font-size="12" fill="var(--mut)">${esc(short(v))}</text>`; }
+    pts.forEach((p, i) => { if (i % step === 0 || i === pts.length - 1) s += `<text x="${x(i)}" y="${H - 8}" text-anchor="${i === pts.length - 1 && pts.length > 1 ? 'end' : 'middle'}" font-size="12" fill="var(--mut)">${esc(p.l)}</text>`; });
+    s += `<polyline fill="none" stroke="var(--co2)" stroke-width="2" points="${pts.map((p, i) => `${x(i)},${y(p.v)}`).join(' ')}"/>`;
+    pts.forEach((p, i) => s += `<circle cx="${x(i)}" cy="${y(p.v)}" r="4" fill="var(--co2)"><title>${esc(p.l)}: ${esc(money(p.v))}</title></circle>`);
+    el.innerHTML = s + '</svg>';
+  };
+  draw(); new ResizeObserver(draw).observe(el);
+}
+function answerChart(box, r) {
+  if (!r) return;
+  const wrap = document.createElement('div'); wrap.className = 'panel'; wrap.style.marginTop = '10px';
+  if (r.compare) { wrap.innerHTML = `<div class="bars">${bars([{ name: `${r.a[0]} to ${r.a[1]}`, revenue: r.a[2].revenue }, { name: `${r.b[0]} to ${r.b[1]}`, revenue: r.b[2].revenue }])}</div>`; }
+  else if (r.chart === 'line' && r.rows.length > 1) { wrap.innerHTML = '<div class="fig"></div>'; box.appendChild(wrap); line(wrap.firstChild, r.rows.map(e => ({ l: e.name, v: e[r.metric] }))); return; }
+  else { const m = r.metric; wrap.innerHTML = `<div class="bars">${bars(r.rows, e => e[m], m === 'revenue' ? short : v => v.toLocaleString('en-US'))}</div>`; }
+  box.appendChild(wrap);
+}
+
+/* ---------- dashboard ---------- */
+function monthRange(off) { const t = new Date(); const s = new Date(t.getFullYear(), t.getMonth() + off, 1), e = new Date(t.getFullYear(), t.getMonth() + off + 1, 0); return [iso(s), iso(e)]; }
+function dashboard() {
+  const [ms] = monthRange(0), [ls, le] = monthRange(-1);
+  const dayN = new Date().getDate(), lsSame = iso(new Date(+ls.slice(0, 4), +ls.slice(5, 7) - 1, Math.min(dayN, +le.slice(8))));
+  const cur = totals(filt({ start: ms, end: TODAY }).rows), prev = totals(filt({ start: ls, end: lsSame }).rows), ytd = totals(filt({ start: TODAY.slice(0, 4) + '-01-01', end: TODAY }).rows);
+  const ch = (a, b) => b ? `<span class="${a >= b ? 'up' : 'down'}">${a >= b ? '▲' : '▼'} ${Math.abs((a - b) / b * 100).toFixed(1)}%</span> vs same days last month` : 'No sales in the same days last month';
+  $('#kpis').innerHTML = [['Sales this month', money0(cur.revenue), ch(cur.revenue, prev.revenue)], ['Orders this month', cur.orders.toLocaleString('en-US'), ch(cur.orders, prev.orders)], ['Average order', money(cur.avg_order_value), `${cur.customers} customers this month`], ['Sales this year', money0(ytd.revenue), `${ytd.orders.toLocaleString('en-US')} orders since 1 January`]].map(k => `<div class="kpi"><span>${k[0]}</span><b>${k[1]}</b><span>${k[2]}</span></div>`).join('');
+  const mon = breakdown({ group_by: 'month', start: '0000', end: '9999' }).rows.slice(-12);
+  $('#trendNote').textContent = mon.length && mon[mon.length - 1].name === TODAY.slice(0, 7) ? 'The last point is the current month so far, not a full month.' : '';
+  line($('#trend'), mon.map(e => ({ l: new Date(e.name + '-01T00:00:00').toLocaleString('en-US', { month: 'short' }) + ' ' + e.name.slice(2, 4), v: e.revenue })));
+  $('#topSp').innerHTML = bars(breakdown({ group_by: 'salesperson', start: ms, end: TODAY, top: 8 }).rows);
+  $('#byTeam').innerHTML = bars(breakdown({ group_by: 'team', start: ms, end: TODAY }).rows);
+  $('#topProd').innerHTML = bars(breakdown({ group_by: 'product', start: ms, end: TODAY, top: 8 }).rows);
+}
+
+/* ---------- loading ---------- */
+function setData(rows, src, save) {
+  ROWS = rows; SOURCE = src; HISTORY = []; LAST = null;
+  const ds = rows.map(x => x.d).sort();
+  $('#status').textContent = `${src} · ${rows.length.toLocaleString('en-US')} sales lines · ${ds[0]} to ${ds[ds.length - 1]}`;
+  $('#preview').innerHTML = `<table><thead><tr><th>Date</th><th>Order</th><th>Salesperson</th><th>Team</th><th>Customer</th><th>Product</th><th>Category</th><th class="n">Qty</th><th class="n">Amount</th></tr></thead><tbody>${rows.slice(0, 15).map(x => `<tr><td>${esc(x.d)}</td><td>${esc(x.o)}</td><td>${esc(x.sp)}</td><td>${esc(x.t)}</td><td>${esc(x.c)}</td><td>${esc(x.p)}</td><td>${esc(x.cat)}</td><td class="n">${esc(x.q)}</td><td class="n">${esc(money(x.a))}</td></tr>`).join('')}</tbody></table>`;
+  if (save) { try { localStorage.setItem('sa-rows', JSON.stringify({ src, rows })); } catch (e) { $('#report').insertAdjacentHTML('beforeend', '<p class="note">This file is too large to remember. Add it again next time you open the page.</p>'); } }
+  $('#log').innerHTML = ''; say('a', `**${src}** is loaded: ${rows.length.toLocaleString('en-US')} sales lines from ${ds[0]} to ${ds[ds.length - 1]}. Ask me anything about it, or pick a question below.`);
+  dashboard();
+}
+async function readFile(f) {
+  const rep = $('#report'); rep.innerHTML = `<p>Reading ${esc(f.name)}<span class="dots"></span></p>`; location.hash = 'data';
+  try {
+    let raw;
+    if (/\.(csv|txt)$/i.test(f.name)) raw = parseCSV(await f.text());
+    else if (!window.XLSX) throw new Error('The Excel reader did not load. In Excel use File > Save As > CSV, then add that file.');
+    else { const wb = XLSX.read(await f.arrayBuffer(), { type: 'array', cellDates: true }); raw = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '', raw: true }); }
+    const r = importRows(raw, f.name);
+    if (r.error) { rep.innerHTML = `<p class="err"><b>The file could not be used.</b> ${esc(r.error)}</p>` + badList(r.bad); return; }
+    rep.innerHTML = `<p class="ok"><b>${r.rows.length.toLocaleString('en-US')} rows added from ${esc(f.name)}.</b></p><p class="note">Columns used: ${Object.entries(r.map).map(([k, v]) => esc(COLS.find(c => c[0] === k)[1]) + ' ← ' + esc(v)).join(', ')}</p>` + (r.bad.length ? `<p class="err">${r.bad.length} rows were skipped because of problems:</p>` + badList(r.bad) : '');
+    setData(r.rows, f.name, true);
+  } catch (e) { rep.innerHTML = `<p class="err">Could not read the file: ${esc(e.message)}</p>`; }
+}
+function parseCSV(t) {
+  t = t.replace(/^\uFEFF/, ''); const sep = (t.split('\n')[0].match(/;/g) || []).length > (t.split('\n')[0].match(/,/g) || []).length ? ';' : ',';
+  const rows = []; let row = [], f = '', q = false;
+  for (let i = 0; i < t.length; i++) { const c = t[i];
+    if (q) { if (c === '"') { if (t[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true; else if (c === sep) { row.push(f); f = ''; } else if (c === '\n' || c === '\r') { if (c === '\r' && t[i + 1] === '\n') i++; row.push(f); rows.push(row); row = []; f = ''; } else f += c; }
+  if (f !== '' || row.length) { row.push(f); rows.push(row); }
+  const h = (rows.shift() || []).map(x => x.trim());
+  return rows.filter(r => r.some(x => x.trim() !== '')).map(r => Object.fromEntries(h.map((k, i) => [k, r[i] ?? ''])));
+}
+const badList = b => b && b.length ? `<div class="scroll"><table><thead><tr><th class="n">Row</th><th>Problem</th></tr></thead><tbody>${b.slice(0, 20).map(x => `<tr><td class="n">${x[0]}</td><td>${esc(x[1])}</td></tr>`).join('')}</tbody></table></div>${b.length > 20 ? `<p class="note">and ${b.length - 20} more.</p>` : ''}` : '';
+
+/* ---------- chat ---------- */
+function md(t) {
+  const lines = esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').split('\n'); let h = '', ul = false;
+  for (const l of lines) { const m = l.match(/^\s*[-*•]\s+(.*)/); if (m) { if (!ul) { h += '<ul>'; ul = true; } h += `<li>${m[1]}</li>`; continue; } if (ul) { h += '</ul>'; ul = false; } if (l.trim()) h += `<p>${l.replace(/^#+\s*/, '')}</p>`; }
+  return h + (ul ? '</ul>' : '');
+}
+function say(who, text) { const d = document.createElement('div'); d.className = 'msg ' + who; if (who === 'a') d.innerHTML = `<div class="body">${md(text)}</div>`; else d.textContent = text; $('#log').appendChild(d); $('#log').scrollTop = 1e9; return d; }
+const CHIPS = ['Who is the top salesperson this month?', 'Compare this month with last month', 'Show monthly sales growth', 'Which products sell the most this year?', 'Sales by team this month', 'Top 5 customers this year'];
+$('#chips').innerHTML = CHIPS.map(c => `<button class="chip" type="button">${esc(c)}</button>`).join('');
+$('#chips').addEventListener('click', e => { if (e.target.matches('.chip')) { $('#q').value = e.target.textContent; ask(); } });
+const SYS = `You are a sales analytics assistant. Answer questions about the user's sales data using ONLY the tools. Today is ${TODAY}. Currency: CUR.
+Rules: every number you state must come from a tool result; never estimate or invent figures or names. If a tool returns nothing, say no data exists for that period and give the date range the data covers (use get_data_overview). Convert relative dates (this month, last month, this year, last 7 days) into exact YYYY-MM-DD ranges yourself. For an unfinished month compared with a past month, compare the same number of days and say so. "Sales" means revenue unless the user says orders or units. If a name is ambiguous (filters_matched lists several), ask which one.
+Format: plain text with **bold** and "- " bullets only, no tables or headings. Lead with the direct answer, then 2-4 bullets, then one line starting "How this was calculated:". Money as CUR 1,234,567.00. The page draws a chart from your last breakdown or comparison automatically, so call get_sales_breakdown for rankings and trends.`;
+let busy = false, sampler = null;
+async function ask() {
+  const q = $('#q').value.trim(); if (!q || busy) return; if (!ROWS.length) { say('a', 'Add a data file first, or click **Use sample data**.'); return; }
+  $('#q').value = ''; say('u', q); busy = true; LAST = null;
+  const box = say('a', 'Working'); const body = box.querySelector('.body'); body.innerHTML = '<span class="dots">Checking the data</span>';
+  try {
+    if (!sampler) throw { code: 'not_granted' };
+    const msgs = [...HISTORY.slice(-8), { role: 'user', content: SYS.replaceAll('CUR', CUR) + '\n\nQuestion: ' + q }];
+    const res = await sampler(msgs, { tools: TOOLS, cache: false, modelTier: 'default', onText: ({ text }) => { body.innerHTML = md(text); } });
+    const text = (res.text || '').trim() || 'I could not produce an answer. Please rephrase the question.';
+    body.innerHTML = md(text);
+    HISTORY.push({ role: 'user', content: q }, { role: 'assistant', content: text });
+    answerChart(box, LAST);
+  } catch (e) {
+    body.innerHTML = e && e.code === 'not_granted' ? md('AI answers are not available in this view. Open the page on claude.ai while signed in and allow Claude when asked. The **Dashboard** tab works without it.') : e && e.code === 'rate_limited' ? md('Too many questions at once. Please wait a minute and ask again.') : md('Something went wrong while answering: ' + ((e && e.message) || 'unknown error') + '. Please try again.');
+  }
+  busy = false; $('#log').scrollTop = 1e9;
+}
+$('#askForm').addEventListener('submit', e => { e.preventDefault(); ask(); });
+$('#q').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask(); } });
+
+/* ---------- wiring ---------- */
+$('#cur').value = CUR;
+$('#cur').addEventListener('change', e => { CUR = e.target.value; try { localStorage.setItem('sa-cur', CUR); } catch (x) {} if (ROWS.length) dashboard(); });
+$('#file').addEventListener('change', e => { const f = e.target.files[0]; if (f) readFile(f); e.target.value = ''; });
+const drop = $('#drop');
+['dragenter','dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave','drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) readFile(f); });
+$('#useSample').addEventListener('click', () => { try { localStorage.removeItem('sa-rows'); } catch (e) {} setData(sample(), 'Sample data (fictional)', false); location.hash = 'ask'; });
+function route() { const v = ['ask','dashboard','data'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'ask'; document.querySelectorAll('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v)); document.querySelectorAll('.tabs a').forEach(a => a.classList.toggle('on', a.dataset.v === v)); if (v === 'dashboard' && ROWS.length) dashboard(); }
+addEventListener('hashchange', route); route();
+let saved = null; try { saved = JSON.parse(localStorage.getItem('sa-rows') || 'null'); } catch (e) {}
+if (saved && saved.rows && saved.rows.length) setData(saved.rows, saved.src, false); else setData(sample(), 'Sample data (fictional)', false);
+if (window.claude && claude.use) claude.use('sample').then(s => { sampler = s; if (!s) $('#aiNote').textContent = 'AI answers are not available in this view. The Dashboard tab still works.'; }).catch(() => {});
+}
+</script>
+</body>
+</html>
